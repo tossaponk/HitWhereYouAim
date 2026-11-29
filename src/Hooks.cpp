@@ -749,12 +749,16 @@ void Hooks::ProjectileInitHook::OverrideProjectileInit( RE::Projectile* a_this, 
 
 		if( !a_this->IsFlameProjectile() && !a_this->IsBeamProjectile() )
 		{
-			static TrajectoryTrail::Style defaultStyle{};
-			if( a_this->GetProjectileRuntimeData().impacts.empty() )
-				TrajectoryTrail::BeginArrow( a_this, defaultStyle );
+			bool isImpacted = !a_this->GetProjectileRuntimeData().impacts.empty();
+			TrajectoryTrail::Style arrowStyle;
+			arrowStyle.lifetimeMode = TrajectoryTrail::LifetimeMode::kExpirePerSegment;
+			arrowStyle.trailLifetimeMS = 500;
 
-			if( Settings::bShowLastProjectilePath )
-				TrueHUDArrowTrail::BeginArrow( a_this );
+			if( !isImpacted && a_this->Is( RE::FormType::ProjectileArrow ) )
+				TrajectoryTrail::BeginArrow( a_this, arrowStyle );
+
+			if( !isImpacted && Settings::bShowLastProjectilePath )
+				TrajectoryTrail::BeginLastPathTrail( a_this );
 		}
 	}
 }
