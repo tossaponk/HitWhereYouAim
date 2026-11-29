@@ -76,6 +76,7 @@ namespace
 		case SKSE::MessagingInterface::kPreLoadGame:
 			g_lastCameraState = (RE::CameraState)-1;
 			TrueHUDArrowTrail::Stop();
+			TrajectoryTrail::Clear();
 			ProjectilePrediction::InvalidatePredictorCache();
 			ProjectilePrediction::MagicOriginCalibrationManager::GetSingleton()->Clear();
 			Raycast::ClearReleaseTargetCapture();
@@ -83,6 +84,7 @@ namespace
 			break;
 		case SKSE::MessagingInterface::kPostLoad:
 			TrueHUDArrowTrail::Install();
+			TrajectoryTrail::Install();
 			CandidateBoundsDebug::Install();
 
 #ifdef _DEBUG

@@ -5,6 +5,7 @@
 #include "TargetSelection.h"
 #include "TrueDirectionalMovementAPI.h"
 #include "ActorState.h"
+#include "TrajectoryTrail.h"
 
 extern TDM_API::IVTDM1* g_TDMAPI;
 bool Hooks::Install()
@@ -748,6 +749,10 @@ void Hooks::ProjectileInitHook::OverrideProjectileInit( RE::Projectile* a_this, 
 
 		if( !a_this->IsFlameProjectile() && !a_this->IsBeamProjectile() )
 		{
+			static TrajectoryTrail::Style defaultStyle{};
+			if( a_this->GetProjectileRuntimeData().impacts.empty() )
+				TrajectoryTrail::BeginArrow( a_this, defaultStyle );
+
 			if( Settings::bShowLastProjectilePath )
 				TrueHUDArrowTrail::BeginArrow( a_this );
 		}

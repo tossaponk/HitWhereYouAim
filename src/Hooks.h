@@ -5,6 +5,7 @@
 #include "Crosshair.h"
 #include "Raycast.h"
 #include "TrueHUDArrowTrail.h"
+#include "TrajectoryTrail.h"
 #include "CandidateBoundsDebug.h"
 #include "PredictorTelemetry.h"
 #include "REX/FModule.h"
@@ -280,6 +281,7 @@ namespace Hooks
 			func( a_this, a_delta );
 			UpdateAimPitch( a_this );
 			TrueHUDArrowTrail::Update();
+			TrajectoryTrail::Update();
 			CandidateBoundsDebug::Update();
 			Raycast::Update();
 			Crosshair::Update();
