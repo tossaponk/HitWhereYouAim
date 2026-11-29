@@ -208,8 +208,11 @@ bool Crosshair::ResetTint( TintOwner a_owner )
 	const bool normalRestored =	RestoreTint( Type::kNormal, a_owner );
 	const bool sneakRestored = RestoreTint( Type::kSneak, a_owner );
 
-	currentTintOwner = TintOwner::kNone;
-	crosshairTintTimeout = UINT_MAX;
+	if( normalRestored || sneakRestored )
+	{
+		currentTintOwner = TintOwner::kNone;
+		crosshairTintTimeout = UINT_MAX;
+	}
 
 	return normalRestored || sneakRestored;
 }
@@ -254,14 +257,14 @@ void Crosshair::Update()
 	{
 		if( normalTransform.captured )
 		{
-			RestoreTint( Type::kNormal, currentTintOwner );
-			normalTransform.captured = false;
+			if( RestoreTint( Type::kNormal, currentTintOwner ) )
+				normalTransform.captured = false;
 		}
 
 		if( sneakTransform.captured )
 		{
-			RestoreTint( Type::kSneak, currentTintOwner );
-			sneakTransform.captured = false;
+			if( RestoreTint( Type::kSneak, currentTintOwner ) )
+				sneakTransform.captured = false;
 		}
 
 		if( !normalTransform.captured && !sneakTransform.captured )
@@ -273,14 +276,16 @@ void Crosshair::Update()
 
 	if( time >= crosshairValidityTimeout )
 	{
+		lastCrosshairValid = true;
 		Native::SetCrosshairValidity( true );
 		crosshairValidityTimeout = UINT_MAX;
 
 		if( currentTintOwner == TintOwner::kProjectilePrediction )
 		{
+			RestoreTint( Type::kNormal, TintOwner::kProjectilePrediction );
 			RestoreTint( Type::kSneak, TintOwner::kProjectilePrediction );
 
-			if( !sneakTransform.captured )
+			if( !normalTransform.captured && !sneakTransform.captured )
 				currentTintOwner = TintOwner::kNone;
 		}
 	}
@@ -289,12 +294,13 @@ void Crosshair::Update()
 void Crosshair::SetValidityState( bool a_valid )
 {
 	// Native forwarding controls the ordinary crosshair.
-	Native::SetCrosshairValidity( a_valid );
+	//Native::SetCrosshairValidity( a_valid );
 
 	if( a_valid )
 	{
 		if( currentTintOwner == TintOwner::kProjectilePrediction )
 		{
+			RestoreTint( Type::kNormal, TintOwner::kProjectilePrediction );
 			RestoreTint( Type::kSneak, TintOwner::kProjectilePrediction );
 
 			if( !normalTransform.captured && !sneakTransform.captured )
@@ -309,7 +315,7 @@ void Crosshair::SetValidityState( bool a_valid )
 	else
 	{
 		// Native validity forwarding does not recolor the sneak eye.
-		ApplyTint( Type::kSneak, 255, 128, 64, TintOwner::kProjectilePrediction, 1.0f );
+		ApplyTint( 255, 128, 64, TintOwner::kProjectilePrediction, 1.0f );
 
 		crosshairValidityTimeout = GetCurrentGameRuntimeMS() + 1000;
 	}
