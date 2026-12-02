@@ -9,7 +9,7 @@ endif()
 message(STATUS "vcpkg overlay ports: ${VCPKG_OVERLAY_PORTS}")
 
 set(PLUGIN_NAME "HitWhereYouAim")
-set(PLUGIN_VERSION "1.4.7")
+set(PLUGIN_VERSION "1.5.0")
 set(PLUGIN_AUTHOR "Tossapon")
 set(PLUGIN_DESCRIPTION "A crosshair aim correction plugin")
 
@@ -76,6 +76,7 @@ set(sources ${headers}
 	src/CandidateBoundsDebug.h
 	src/InputEvent.h
 	src/PredictorTelemetry.h
+	src/TrajectoryTrail.h
 )
 
 set(sources ${sources}

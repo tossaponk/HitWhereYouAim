@@ -88,6 +88,11 @@ struct Settings
 	static inline bool IsTargetLeadingEnabled()			{ return IsAutomaticPitchEnabled() && bEnabledTargetLeading; }
 	static inline bool IsCrosshairImpactDebugEnabled()	{ return bEnabled && bShowCrosshairRayImpact; }
 
+	// Color helpers
+	static inline int32_t GetProjectileTrailColor()		{ return (iProjectileTrailColor << 8)	| (int32_t)( fProjectileTrailAlpha / 100.0f * 0xFF ); }
+	static inline int32_t GetPredictorBlockedColor()	{ return (iPredictorColorBlocked << 8)	| (int32_t)( fPredictorAlphaBlocked / 100.0f * 0xFF ); }
+	static inline int32_t GetPredictorClearColor()		{ return (iPredictorColorClear << 8)	| (int32_t)( fPredictorAlphaClear / 100.0f * 0xFF ); }
+
 	// Main functions
 	static inline bool		bEnabled;
 	static inline bool			bEnableTPSAimValidation;
@@ -122,12 +127,26 @@ struct Settings
 	static inline float		fStandingAimHeight;
 	static inline float		fSneakingAimHeight;
 
+	// Trajectory trail
+	static inline bool		bEnableProjectileTrail;
+	static inline uint32_t	iProjectileTrailColor;
+	static inline float		fProjectileTrailAlpha;
+	static inline float		fProjectileTrailWidth;
+	static inline float		fProjectileTrailLifetime;
+	static inline bool		bProjectileTrailFade;
+
+	static inline bool		bShowPredictorTrail;
+	static inline uint32_t	iPredictorColorBlocked;
+	static inline float		fPredictorAlphaBlocked;
+	static inline uint32_t	iPredictorColorClear;
+	static inline float		fPredictorAlphaClear;
+	static inline float		fPredictorTrailWidth;
+
 	// Debug
 	static inline bool		bEnableLogging;
 	static inline bool		bShowTargetPredictionInfo;
 	static inline bool		bShowCrosshairRayImpact;
 	static inline bool		bShowLastProjectilePath;
 	static inline bool		bEnabledTargetPrediction;
-	static inline bool		bShowFlightPrediction;
 };
 

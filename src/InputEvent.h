@@ -43,7 +43,7 @@ public:
 				{
 					_armedReleaseSources = 0;
 					Raycast::ClearReleaseTargetCapture();
-					TrueHUDArrowTrail::Stop( TrueHUDArrowTrail::Type::kPredictorTrail );
+					TrajectoryTrail::Stop( TrajectoryTrail::predictorTrailID );
 				}
 
 				continue;

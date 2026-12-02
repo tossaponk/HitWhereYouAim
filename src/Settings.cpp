@@ -39,12 +39,25 @@ void Settings::Load()
 	settings->RegisterBinding( { &fStandingAimHeight,		Settings::BindingType::kFloat,		"AngleCorrection", "fStandingAimHeight",		1.6f } );
 	settings->RegisterBinding( { &fSneakingAimHeight,		Settings::BindingType::kFloat,		"AngleCorrection", "fSneakingAimHeight",		1.2f } );
 
+	settings->RegisterBinding( { &bEnableProjectileTrail,	Settings::BindingType::kBoolean,	"TrajectoryTrail", "bEnableProjectileTrail",	false } );
+	settings->RegisterBinding( { &iProjectileTrailColor,	Settings::BindingType::kInteger,	"TrajectoryTrail", "iProjectileTrailColor",		(int32_t)0x40A0FFFF } );
+	settings->RegisterBinding( { &fProjectileTrailAlpha,	Settings::BindingType::kFloat,		"TrajectoryTrail", "fProjectileTrailAlpha",		1.0f } );
+	settings->RegisterBinding( { &fProjectileTrailWidth,	Settings::BindingType::kFloat,		"TrajectoryTrail", "fProjectileTrailWidth",		1.0f } );
+	settings->RegisterBinding( { &fProjectileTrailLifetime,	Settings::BindingType::kFloat,		"TrajectoryTrail", "fProjectileTrailLifetime",	1.0f } );
+	settings->RegisterBinding( { &bProjectileTrailFade,		Settings::BindingType::kBoolean,	"TrajectoryTrail", "bProjectileTrailFade",		true } );
+
+	settings->RegisterBinding( { &bShowPredictorTrail,		Settings::BindingType::kBoolean,	"TrajectoryTrail", "bShowPredictorTrail",		true } );
+	settings->RegisterBinding( { &iPredictorColorBlocked,	Settings::BindingType::kInteger,	"TrajectoryTrail", "iPredictorColorBlocked",	(int32_t)0xFF400DFF } );
+	settings->RegisterBinding( { &fPredictorAlphaBlocked,	Settings::BindingType::kFloat,		"TrajectoryTrail", "fPredictorAlphaBlocked",	1.0f } );
+	settings->RegisterBinding( { &iPredictorColorClear,		Settings::BindingType::kInteger,	"TrajectoryTrail", "iPredictorColorClear",		(int32_t)0xFF400DFF } );
+	settings->RegisterBinding( { &fPredictorAlphaClear,		Settings::BindingType::kFloat,		"TrajectoryTrail", "fPredictorAlphaClear",		1.0f } );
+	settings->RegisterBinding( { &fPredictorTrailWidth,		Settings::BindingType::kFloat,		"TrajectoryTrail", "fPredictorTrailWidth",		1.0f } );
+
 	settings->RegisterBinding( { &bEnableLogging,			Settings::BindingType::kBoolean,	"Debug", "bEnableLogging",				false } );
 	settings->RegisterBinding( { &bShowTargetPredictionInfo,Settings::BindingType::kBoolean,	"Debug", "bShowTargetPredictionInfo",	false } );
 	settings->RegisterBinding( { &bShowCrosshairRayImpact,	Settings::BindingType::kBoolean,	"Debug", "bShowCrosshairRayImpact",		false } );
 	settings->RegisterBinding( { &bShowLastProjectilePath,	Settings::BindingType::kBoolean,	"Debug", "bShowLastProjectilePath",		false } );
 	settings->RegisterBinding( { &bEnabledTargetPrediction,	Settings::BindingType::kBoolean,	"Debug", "bEnabledTargetPrediction",	false } );
-	settings->RegisterBinding( { &bShowFlightPrediction,	Settings::BindingType::kBoolean,	"Debug", "bShowFlightPrediction",		false } );
 	
 	settings->Load( iniDefault );
 

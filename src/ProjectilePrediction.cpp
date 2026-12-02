@@ -5,6 +5,7 @@
 #include "TrueHUDArrowTrail.h"
 #include "Raycast.h"
 #include "PredictorTelemetry.h"
+#include "TrajectoryTrail.h"
 
 thread_local bool g_nativeTeardownRequested = false;
 
@@ -531,6 +532,8 @@ ProjectilePredictionResult ProjectilePrediction::Predictor::Predict( const RE::P
 				if( isFirstStep )
 				{
 					float predictorSpeed = predictorRuntime.linearVelocity.Length();
+					//REX::DEBUG( "Predictor Projectile[ Speed:{}, Gravity:{} ]", predictorSpeed, predictor->GetGravity() * Native::GetWorldGravity() );
+
 					currentTimeStep = predictorSpeed > 0 ? backStepDistance / predictorSpeed : currentTimeStep;
 				}
 
@@ -595,20 +598,34 @@ ProjectilePredictionResult ProjectilePrediction::Predictor::Predict( const RE::P
 				}
 			}
 
+			static TrajectoryTrail::Style predictorTrailStyle
+			{
+				.color = 0x00FF80FF,
+				.scaleWidthByDistance = true,
+				.fadeAlphaByAge = false,
+				.lifetimeMode = TrajectoryTrail::LifetimeMode::kExpireWholeTrail
+			};
+
+			predictorTrailStyle.trailWidth = Settings::fPredictorTrailWidth;
+
 			if( isFirstStep )
 			{
 				isFirstStep = false;
 				currentTimeStep = simulationStep;
 
-				if( Settings::bShowFlightPrediction )
-					TrueHUDArrowTrail::BeginStaticTrail( (*predictors)[0]->GetPosition(), TrueHUDArrowTrail::Type::kPredictorTrail );
+				if( Settings::bShowPredictorTrail )
+				{
+					TrajectoryTrail::Stop( TrajectoryTrail::predictorTrailID );
+					TrajectoryTrail::predictorTrailID = TrajectoryTrail::BeginStaticTrail( (*predictors)[0]->GetPosition(), predictorTrailStyle, GetCurrentGameRuntimeMS() + 1000 );
+				}
+					
 			}
 			else
 			{
 				simulatedTime += currentTimeStep;
 
-				if( Settings::bShowFlightPrediction )
-					TrueHUDArrowTrail::AppendTrailPosition( ((*predictors)[0])->GetPosition() );
+				if( Settings::bShowPredictorTrail )
+					TrajectoryTrail::AppendTrailPosition( TrajectoryTrail::predictorTrailID, ((*predictors)[0])->GetPosition() );
 			}
 		}
 

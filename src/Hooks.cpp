@@ -112,7 +112,7 @@ void Hooks::PlayerProjectileCalculateLaunchAngleHook::CalculatePlayerProjectileL
 
 		// Mark release target for delete when used
 		Raycast::MarkReleaseTargetConsumed();
-		TrueHUDArrowTrail::Stop( TrueHUDArrowTrail::kPredictorTrail );
+		TrajectoryTrail::Stop( TrajectoryTrail::predictorTrailID );
 	}
 }
 
@@ -553,25 +553,35 @@ float Hooks::PlayerUpdateHook::CalculateAimPitch( RE::AIProcess* a_process, cons
 							}
 						}
 
-						if( Settings::bShowFlightPrediction )
-							TrueHUDArrowTrail::BeginRay( origin, rayDestination, TrueHUDArrowTrail::Type::kPredictorTrail );
+						if( Settings::bShowPredictorTrail )
+						{
+							static TrajectoryTrail::Style rayStyle
+							{
+								.lifetimeMode = TrajectoryTrail::LifetimeMode::kExpireWholeTrail,
+								.trailLifetimeMS = 1000
+							};
+							rayStyle.trailWidth = Settings::fPredictorTrailWidth;
+
+							TrajectoryTrail::Stop( TrajectoryTrail::predictorTrailID );
+							TrajectoryTrail::predictorTrailID = TrajectoryTrail::BeginRay( origin, rayDestination, rayStyle );
+						}
+							
 					}
 
 					if( g_lastCameraState == currentCameraState )
 						Crosshair::SetValidityState( !isShotObstructed );
 
-					if( Settings::bShowFlightPrediction )
+					if( Settings::bShowPredictorTrail )
 					{
 						if( isShotObstructed )
-							TrueHUDArrowTrail::SetColor( 1.0f, 0.5f, 0.0f, 1.0f );
+							TrajectoryTrail::SetTrailColor( TrajectoryTrail::predictorTrailID, Settings::GetPredictorBlockedColor() );
 						else
-							TrueHUDArrowTrail::SetColor( 0.0f, 1.0f, 0.6f, 1.0f );
+							TrajectoryTrail::SetTrailColor( TrajectoryTrail::predictorTrailID, Settings::GetPredictorClearColor() );
 					}
-						
 				}
 
 				if( wasPredicting && !needPrediction )
-					TrueHUDArrowTrail::Stop( TrueHUDArrowTrail::kPredictorTrail );
+					TrajectoryTrail::Stop( TrajectoryTrail::predictorTrailID );
 
 				wasPredicting = needPrediction;
 			}
@@ -749,12 +759,20 @@ void Hooks::ProjectileInitHook::OverrideProjectileInit( RE::Projectile* a_this, 
 
 		if( !a_this->IsFlameProjectile() && !a_this->IsBeamProjectile() )
 		{
+			// ProjectileInit is called for impacted projectiles restored during the first save load.
+			// Serialized impacts distinguish them from newly launched projectiles.
 			bool isImpacted = !a_this->GetProjectileRuntimeData().impacts.empty();
-			TrajectoryTrail::Style arrowStyle;
-			arrowStyle.lifetimeMode = TrajectoryTrail::LifetimeMode::kExpirePerSegment;
-			arrowStyle.trailLifetimeMS = 500;
+			static TrajectoryTrail::Style arrowStyle
+			{
+				.lifetimeMode = TrajectoryTrail::LifetimeMode::kExpirePerSegment,
+				.trailLifetimeMS = 500
+			};
+			arrowStyle.color			= Settings::GetProjectileTrailColor();
+			arrowStyle.trailWidth		= Settings::fProjectileTrailWidth;
+			arrowStyle.fadeAlphaByAge	= Settings::bProjectileTrailFade;
+			arrowStyle.trailLifetimeMS	= (uint32_t)(Settings::fProjectileTrailLifetime * 1000);
 
-			if( !isImpacted && a_this->Is( RE::FormType::ProjectileArrow ) )
+			if( Settings::bEnableProjectileTrail && !isImpacted && a_this->Is( RE::FormType::ProjectileArrow ) )
 				TrajectoryTrail::BeginArrow( a_this, arrowStyle );
 
 			if( !isImpacted && Settings::bShowLastProjectilePath )

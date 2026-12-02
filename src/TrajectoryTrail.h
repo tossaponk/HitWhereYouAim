@@ -13,10 +13,16 @@ constexpr uint32_t trajectoryTrailDefaultColor = 0xFF400DFF;
 
 class TrajectoryTrail
 {
+	static constexpr uint32_t ToColorByte( float a_value )
+	{
+		return (uint32_t)( std::clamp( a_value, 0.0f, 1.0f ) * 255.0f + 0.5f );
+	}
+
 public:
 	using TrailID = uint32_t;
 
 	static inline TrailID lastProjectilePathID = 0;
+	static inline TrailID predictorTrailID = 0;
 
 	enum class LifetimeMode
 	{
@@ -113,6 +119,51 @@ public:
 		return trails.back().id;
 	}
 
+	static TrailID BeginRay( const RE::NiPoint3& a_start, const RE::NiPoint3& a_end, const Style& a_style, uint32_t a_expireTime = UINT_MAX )
+	{
+		RE::NiPoint3 delta = a_end - a_start;
+		float length = delta.Length();
+		if( length <= 0.001f || a_style.maximumPointCount < 2 )
+			return 0;
+
+		float pointDistance = std::max( a_style.minimumPointDistance, 1.0f );
+		size_t segmentCount = (size_t)std::ceil( length / pointDistance );
+		segmentCount = std::clamp<size_t>( segmentCount, 1, a_style.maximumPointCount - 1 );
+
+		std::scoped_lock lock( trailMutex );
+
+		Trail trail;
+		trail.id = GetNextTrailID();
+		trail.style = a_style;
+		trail.completed = true;
+		trail.wholeTrailExpireTime = a_expireTime;
+
+		if( trail.style.lifetimeMode == LifetimeMode::kExpirePerSegment )
+		{
+			uint32_t timestamp = GetCurrentGameRuntimeMS();
+			trail.timedPoints.reserve( segmentCount + 1 );
+
+			for( size_t i = 0; i <= segmentCount; i++ )
+			{
+				float t = i / (float)segmentCount;
+				trail.timedPoints.push_back( { a_start + delta * t, timestamp } );
+			}
+		}
+		else
+		{
+			trail.staticPoints.reserve( segmentCount + 1 );
+
+			for( size_t i = 0; i <= segmentCount; i++ )
+			{
+				float t = i / (float)segmentCount;
+				trail.staticPoints.push_back( a_start + delta * t );
+			}
+		}
+
+		trails.push_back( std::move( trail ) );
+		return trails.back().id;
+	}
+
 	static void BeginLastPathTrail( RE::Projectile* a_projectile )
 	{
 		static TrajectoryTrail::Style lastPathStyle;
@@ -129,6 +180,36 @@ public:
 		std::scoped_lock lock( trailMutex );
 		if( auto trail = FindTrail( a_id ) )
 			AppendPosition( *trail, a_position );
+	}
+
+	static void SetTrailStyle( TrailID a_id, const Style& a_style )
+	{
+		std::scoped_lock lock( trailMutex );
+		if( auto trail = FindTrail( a_id ) )
+			trail->style = a_style;
+	}
+
+	static void SetTrailColor( TrailID a_id, uint32_t a_color )
+	{
+		std::scoped_lock lock( trailMutex );
+		if( auto trail = FindTrail( a_id ) )
+		{
+			trail->style.color = a_color;
+		}
+	}
+
+	static void SetTrailColor( TrailID a_id, float a_red, float a_green, float a_blue, float a_alpha )
+	{
+		std::scoped_lock lock( trailMutex );
+		if( auto trail = FindTrail( a_id ) )
+		{
+			uint32_t red = ToColorByte( a_red );
+			uint32_t green = ToColorByte( a_green );
+			uint32_t blue = ToColorByte( a_blue );
+			uint32_t alpha = ToColorByte( a_alpha );
+
+			trail->style.color = red << 24 | green << 16 | blue << 8 | alpha;
+		}
 	}
 
 	static void Complete( TrailID a_id )

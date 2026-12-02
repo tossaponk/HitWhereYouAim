@@ -119,7 +119,7 @@ namespace
 	{
 		Settings::Load();
 		Crosshair::ResetPosition();
-		TrueHUDArrowTrail::SetEnabled( Settings::bShowLastProjectilePath || Settings::bShowFlightPrediction );
+		TrueHUDArrowTrail::SetEnabled( Settings::bShowLastProjectilePath || Settings::bShowPredictorTrail );
 		CandidateBoundsDebug::SetEnabled( Settings::bEnabledTargetPrediction );
 
 		auto player = RE::PlayerCharacter::GetSingleton();

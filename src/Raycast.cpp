@@ -2,6 +2,7 @@
 #include "Utils.h"
 #include "Settings.h"
 #include "TrueHUDArrowTrail.h"
+#include "TrajectoryTrail.h"
 #include "Crosshair.h"
 #include "Ballistics.h"
 #include "PredictorTelemetry.h"
@@ -185,9 +186,15 @@ RE::Actor* Raycast::ResolveRayTarget( RE::bhkPickData* a_pickData, RE::hkVector4
 		{
 			auto& rayStart = crosshairPickData.rayInput.from;
 			auto rayEnd = crosshairPickData.rayInput.from + ( crosshairPickData.rayInput.to - crosshairPickData.rayInput.from ) * crosshairPickData.rayOutput.hitFraction;
-			TrueHUDArrowTrail::BeginRay(
+			TrajectoryTrail::Style rayStyle;
+			rayStyle.lifetimeMode = TrajectoryTrail::LifetimeMode::kExpireWholeTrail;
+			rayStyle.fadeAlphaByAge = false;
+
+			TrajectoryTrail::BeginRay(
 				HavokToWorld<RE::NiPoint3>( rayStart ),
-				HavokToWorld<RE::NiPoint3>( rayEnd ) );
+				HavokToWorld<RE::NiPoint3>( rayEnd ),
+				rayStyle,
+				GetCurrentGameRuntimeMS() + 3000 );
 		}
 
 		if( pickTarget )
@@ -210,9 +217,16 @@ RE::Actor* Raycast::ResolveRayTarget( RE::bhkPickData* a_pickData, RE::hkVector4
 
 	if( Settings::bShowLastProjectilePath )
 	{
-		TrueHUDArrowTrail::BeginRay(
+		TrajectoryTrail::Style rayStyle;
+		rayStyle.lifetimeMode = TrajectoryTrail::LifetimeMode::kPersistent;
+		rayStyle.trailLifetimeMS = UINT_MAX;
+		rayStyle.fadeAlphaByAge = false;
+
+		TrajectoryTrail::Stop( TrajectoryTrail::lastProjectilePathID );
+		TrajectoryTrail::lastProjectilePathID = TrajectoryTrail::BeginRay(
 			HavokToWorld<RE::NiPoint3>( a_pickData->rayInput.from ),
-			HavokToWorld<RE::NiPoint3>( a_pickData->rayInput.from + a_pickData->ray ) );
+			HavokToWorld<RE::NiPoint3>( a_pickData->rayInput.from + a_pickData->ray ),
+			rayStyle );
 	}
 
 	return a_useTargetActor ? crosshairTarget : nullptr;
