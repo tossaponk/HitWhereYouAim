@@ -6,6 +6,21 @@
 #include "TrueDirectionalMovementAPI.h"
 #include "ActorState.h"
 #include "TrajectoryTrail.h"
+#include "HitWhereYouAimAPI.h"
+
+namespace HWYA_API
+{
+	void SetAimLocation( const RE::NiPoint3& a_location ) noexcept;
+	void ClearAimLocation() noexcept;
+
+	void SetPredictedTarget( RE::Actor* a_target ) noexcept;
+	void ClearPredictedTarget() noexcept;
+
+	void ClearCachedState() noexcept;
+
+	void RunPreLaunchCallbacks( LaunchParameters& a_parameters ) noexcept;
+	void RunPreAimCallbacks( LaunchParameters& a_parameters ) noexcept;
+}
 
 extern TDM_API::IVTDM1* g_TDMAPI;
 bool Hooks::Install()
@@ -32,6 +47,45 @@ bool Hooks::Install()
 }
 
 static float pitchVelocity = 0.0f;
+
+struct PreAimResult
+{
+	RE::NiPoint3 aimLocation{};
+	uint32_t frame = UINT_MAX;
+	bool hasAimOverride = false;
+};
+
+static PreAimResult preAimResult;
+static std::mutex preAimMutex;
+
+// Copy the override rather than retaining a pointer into shared cached state.
+static bool GetPreAimOverride( HWYA_API::LaunchParameters& a_parameters, RE::NiPoint3& out_location )
+{
+	auto state = RE::BSGraphics::State::GetSingleton();
+	if( !state )
+		return false;
+
+	std::scoped_lock lock( preAimMutex );
+	uint32_t frame = state->GetFrameCount();
+	if( preAimResult.frame != frame )
+	{
+		a_parameters.modifiedFields = HWYA_API::LaunchField::kNone;
+
+		HWYA_API::RunPreAimCallbacks( a_parameters );
+
+		preAimResult.hasAimOverride = HWYA_API::HasLaunchField( a_parameters.modifiedFields, HWYA_API::LaunchField::kAimLocation );
+		if( preAimResult.hasAimOverride )
+			preAimResult.aimLocation = a_parameters.aimLocation;
+
+		preAimResult.frame = frame;
+	}
+
+	if( preAimResult.hasAimOverride )
+		out_location = preAimResult.aimLocation;
+
+	return preAimResult.hasAimOverride;
+}
+
 static constexpr bool IsTDMLockedOn()
 {
 	return g_TDMAPI ? g_TDMAPI->GetTargetLockState() : false;
@@ -77,16 +131,72 @@ void Hooks::PlayerProjectileCalculateLaunchAngleHook::CalculatePlayerProjectileL
 			)
 		)
 	{
+		RE::NiPoint3 targetLoc{};
+		RE::NiPoint3 origin = a_origin ? *a_origin : a_launchNode->world.translate;
+		RE::NiPoint3 aimOverride;
+		bool isOverridingAimLocation = false;
 		auto projectileSpeed = a_projectile->GetSpeed();
 		auto projectileGravity = a_projectile->GetGravity() * Native::GetWorldGravity();
+
+		HWYA_API::LaunchParameters preLaunchParams;
+		preLaunchParams.aimLocation = targetLoc;
+		preLaunchParams.ammo = a_player->GetCurrentAmmo();
+		preLaunchParams.angleX = *out_pitch;
+		preLaunchParams.angleZ = *out_yaw;
+		preLaunchParams.frame = RE::BSGraphics::State::GetSingleton()->GetFrameCount();
+		preLaunchParams.gravity = projectileGravity;
+		preLaunchParams.origin = origin;
+		preLaunchParams.power = a_projectile->GetPowerSpeedMult();
+		preLaunchParams.projectile = a_projectile;
+		preLaunchParams.projectileBase = a_projectile->GetProjectileBase();
+		preLaunchParams.shooter = a_player;
+		preLaunchParams.speed = a_projectile->GetSpeed();
+		preLaunchParams.spell = a_projectile->GetProjectileRuntimeData().spell;
+		preLaunchParams.weapon = a_projectile->GetProjectileRuntimeData().weaponSource;
+
+		isOverridingAimLocation = GetPreAimOverride( preLaunchParams, aimOverride );
+
+		if( HWYA_API::HasLaunchField( preLaunchParams.modifiedFields, HWYA_API::LaunchField::kOrigin ) )
+		{
+			origin = preLaunchParams.origin;
+			a_projectile->SetPosition( origin );
+		}
+
+		if( HWYA_API::HasLaunchField( preLaunchParams.modifiedFields, HWYA_API::LaunchField::kSpeed ) )
+		{
+			a_projectile->GetProjectileRuntimeData().linearVelocity = RE::NiPoint3{ preLaunchParams.speed, 0, 0 };
+			projectileSpeed = preLaunchParams.speed;
+		}
+
+		if( HWYA_API::HasLaunchField( preLaunchParams.modifiedFields, HWYA_API::LaunchField::kPower ) )
+		{
+			a_projectile->GetProjectileRuntimeData().speedMult = preLaunchParams.power;
+		}
+
 		auto [target,predictedTarget] = Ballistics::ResolveCrosshairAim(
-			a_origin ? *a_origin : a_launchNode->world.translate,
+			origin,
+			isOverridingAimLocation ? &aimOverride : nullptr,
 			projectileSpeed,
 			projectileGravity,
 			nullptr,
-			nullptr,
+			&targetLoc,
 			out_pitch,
 			out_yaw );
+
+		preLaunchParams.aimLocation = targetLoc;
+		preLaunchParams.angleX = *out_pitch;
+		preLaunchParams.angleZ = *out_yaw;
+		auto predictedActor = predictedTarget ? predictedTarget->As<RE::Actor>() : nullptr;
+		preLaunchParams.predictedTarget = predictedActor ? predictedActor->GetHandle() : RE::ActorHandle();
+		preLaunchParams.modifiedFields = HWYA_API::LaunchField::kNone;
+
+		HWYA_API::RunPreLaunchCallbacks( preLaunchParams );
+
+		if( HWYA_API::HasLaunchField( preLaunchParams.modifiedFields, HWYA_API::LaunchField::kAngleX ) )
+			*out_pitch = preLaunchParams.angleX;
+
+		if( HWYA_API::HasLaunchField( preLaunchParams.modifiedFields, HWYA_API::LaunchField::kAngleZ ) )
+			*out_yaw = preLaunchParams.angleZ;
 
 		//REX::DEBUG( "Live speed components: base={}, powerMult={}, weaponMult={}, projectileMult={}",
 		//	a_projectile->GetProjectileBase()->data.speed,
@@ -317,9 +427,22 @@ float Hooks::PlayerUpdateHook::CalculateAimPitch( RE::AIProcess* a_process, cons
 				projectileSpeed = instantProjectileSpeed;
 				projectileGravity = 0.0f;
 			}
-			
+
+			HWYA_API::LaunchParameters preAimParams;
+			preAimParams.shooter = player;
+			preAimParams.projectileBase = projectileBase;
+			preAimParams.weapon = weapon;
+			preAimParams.ammo = isSpell ? nullptr : player->GetCurrentAmmo();
+			preAimParams.spell = spell;
+			preAimParams.origin = origin;
+			preAimParams.speed = projectileSpeed;
+			preAimParams.gravity = projectileGravity;
+			RE::NiPoint3 cachedAimLocation;
+			bool hasCachedAimOverride = GetPreAimOverride( preAimParams, cachedAimLocation );
+
 			Ballistics::ResolveCrosshairAim(
 				aimPos,
+				hasCachedAimOverride ? &cachedAimLocation : nullptr,
 				projectileSpeed,
 				Settings::IsAutomaticPitchEnabled() ? projectileGravity : 0,
 				&lookTarget,
@@ -436,6 +559,7 @@ float Hooks::PlayerUpdateHook::CalculateAimPitch( RE::AIProcess* a_process, cons
 
 							auto [crosshairTarget, predictedTarget] = Ballistics::ResolveCrosshairAim(
 								origin,
+								hasCachedAimOverride ? &cachedAimLocation : nullptr,
 								projectileSpeed,
 								projectileGravity,
 								nullptr,

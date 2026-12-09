@@ -55,6 +55,7 @@ namespace Ballistics
 
 	std::pair<RE::TESObjectREFR*,RE::TESObjectREFR*> ResolveCrosshairAim(
 		RE::NiPoint3& a_origin,
+		RE::NiPoint3* a_TargetOverride,
 		float a_projectileSpeed,
 		float a_projectileGravity,
 		RE::NiPoint3* out_aimPoint,
