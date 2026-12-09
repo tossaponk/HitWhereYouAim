@@ -37,11 +37,13 @@ bool Hooks::Install()
 	PredictorGetKillOnCollisionHook::Install();
 	PredictorCheckSaveGameHook::Install();
 	PredictorPerkApplySpellHook::Install();
+	PredictorOnHitHook::Install();
 	QuitGameHook::Install();
 
 	//Test::SetGraphVarFloatHook::Install();
 	//Test::VATSRangedEvaluationHook::Install();
 	//Test::HitDataCopyHook::Install();
+	//Test::InstallOnHitEventSink();
 
 	return true;
 }

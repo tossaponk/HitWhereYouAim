@@ -413,6 +413,33 @@ namespace Hooks
 		}
 	};
 
+	// Prevent predictor from dispatching on-hit event
+	struct PredictorOnHitHook
+	{
+		static void thunk( RE::BSTEventSource<RE::TESHitEvent>* a_source, const RE::TESHitEvent* a_event )
+		{
+			if( ProjectilePrediction::IsSimulatingPredictor() )
+				return;
+
+			func( a_source, a_event );
+		}
+
+		static inline REL::Relocation<decltype(thunk)> func;
+		static void Install()
+		{
+			auto addr = util::GetInjectionAddress( RELOCATION_ID( 43016, 44207 ),
+				"48 89 4C 24 ?? 89 74 24 ?? 89 5C 24 ?? 80 64 24 ?? F0 48 8D 88 ?? ?? ?? ?? 48 8D 54 24 ?? E8 ?? ?? ?? ??",
+				0x1E, "E8" );
+
+			if( !addr )
+			{
+				REX::FAIL( "Cannot find target instruction for PredictorOnHitHook" );
+			}
+
+			stl::write_thunk_call<PredictorOnHitHook>( addr );
+		}
+	};
+
 	// Precision and OAR improperly dereference destroyed game-owned objects during CRT shutdown.
 	// This is harmless to users, but suppress the noisy exceptions in Debug builds.
 	struct ExternalExitFix
@@ -568,6 +595,22 @@ namespace Hooks
 
 	namespace Test
 	{
+		// For debugging only
+		struct OnHitEventSink : public RE::BSTEventSink<RE::TESHitEvent>
+		{
+			// Inherited via BSTEventSink
+			virtual RE::BSEventNotifyControl ProcessEvent( [[maybe_unused]] const RE::TESHitEvent* a_event, [[maybe_unused]] RE::BSTEventSource<RE::TESHitEvent>* a_eventSource ) override
+			{
+				return RE::BSEventNotifyControl::kContinue;
+			}
+		};
+
+		inline void InstallOnHitEventSink()
+		{
+			static OnHitEventSink onHitSink;
+			RE::ScriptEventSourceHolder::GetSingleton()->AddEventSink( &onHitSink );
+		}
+
 		struct VATSRangedEvaluationHook
 		{
 			static void thunk( RE::Actor* a_this, RE::ActorMagicCaster* a_magicCaster, bool a_forceEvaluation, RE::TESObjectREFR* a_explicitTarget, bool a_isLeftHand )
