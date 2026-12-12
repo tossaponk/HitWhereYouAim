@@ -106,7 +106,12 @@ enum class AnimationState : int32_t
 inline bool IsUsingRangedAttack( RE::Actor& a_actor )
 {
 	int32_t state;
-	if( a_actor.GetGraphVariableInt( "iState", state ) && state == (int32_t)AnimationState::kBowDrawn )
+	if( a_actor.GetGraphVariableInt( "iState", state ) &&
+		(
+			state == (int32_t)AnimationState::kBowDrawn ||
+			state == (int32_t)AnimationState::kBowDrawnQuickShot
+		)
+	)
 		return true;
 
 	bool isAiming;
